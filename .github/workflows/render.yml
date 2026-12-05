@@ -1,12 +1,24 @@
 name: Experimental ManimGL render
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'scenes/**'
+      - '.github/workflows/render.yml'
 permissions:
   contents: read
 jobs:
   render:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {file: sampling, scene: SamplingDistribution}
+          - {file: derivative, scene: SecantToTangent}
+          - {file: circle, scene: CircleToWave}
+          - {file: linear, scene: TransformingSpace}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -22,10 +34,13 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           mkdir -p renders
-          xvfb-run -a .venv/bin/manimgl scenes/sampling.py SamplingDistribution -w -l --video_dir renders
-          find renders -type f -name '*.mp4'
+          xvfb-run -a .venv/bin/manimgl scenes/${{ matrix.file }}.py ${{ matrix.scene }} -w -l --video_dir renders
+          file=$(find renders -type f -name '*.mp4' -print -quit)
+          test -n "$file"
+          mkdir -p export
+          cp "$file" export/${{ matrix.file }}.mp4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: sampling-render
-          path: renders/**/*.mp4
+          name: render-${{ matrix.file }}
+          path: export/*.mp4
           if-no-files-found: error
